@@ -1,0 +1,20 @@
+# Scale the agent on in-flight runs, not CPU. Agent pods mostly WAIT for the model,
+# so CPU stays low while users queue up. Requires KEDA: https://keda.sh
+#   kubectl apply -f k8s/optional/keda-scaledobject.yaml
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: support-agent
+  namespace: agentops
+spec:
+  scaleTargetRef:
+    name: support-agent
+  minReplicaCount: 2
+  maxReplicaCount: 10
+  cooldownPeriod: 120
+  triggers:
+    - type: prometheus
+      metadata:
+        serverAddress: http://lgtm.agentops.svc:9090
+        query: sum(agent_inflight_runs)
+        threshold: "8" # target in-flight runs per replica

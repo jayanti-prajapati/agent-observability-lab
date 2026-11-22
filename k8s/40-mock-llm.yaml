@@ -1,0 +1,45 @@
+# OpenAI-compatible mock model server. Swap for Ollama/vLLM by changing LLM_BASE_URL on the agent.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mock-llm
+  namespace: agentops
+  labels: { app: mock-llm }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: mock-llm }
+  template:
+    metadata:
+      labels: { app: mock-llm }
+    spec:
+      containers:
+        - name: mock-llm
+          image: beyond-rag-agentops:dev
+          imagePullPolicy: IfNotPresent
+          command: ["node", "--require", "./dist/telemetry.js", "dist/mock-llm/server.js"]
+          env:
+            - { name: OTEL_SERVICE_NAME, value: mock-llm }
+            - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector:4318" }
+            - { name: OTEL_METRIC_EXPORT_INTERVAL, value: "10000" }
+            - name: K8S_POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - { name: OTEL_RESOURCE_ATTRIBUTES, value: "service.namespace=agentops,service.version=1.4.2,deployment.environment.name=kind,k8s.pod.name=$(K8S_POD_NAME)" }
+            - { name: PORT, value: "8082" }
+          ports:
+            - { name: http, containerPort: 8082 }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8082 }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 256Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: mock-llm
+  namespace: agentops
+spec:
+  selector: { app: mock-llm }
+  ports:
+    - { name: http, port: 8082, targetPort: 8082 }

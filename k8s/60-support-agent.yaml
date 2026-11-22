@@ -1,0 +1,91 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agent-config
+  namespace: agentops
+data:
+  prompt_version: v11
+  top_k: "5"
+  index_version: v6
+  max_steps: "10"
+  llm_base_url: http://mock-llm:8082/v1
+  llm_model: qwen2.5:3b
+  llm_mode: mock                         # "real" to start on the real model (switchable in the UI)
+  real_llm_base_url: http://ollama:11434/v1   # e.g. an in-cluster Ollama/vLLM, or a hosted OpenAI-compatible API
+  real_llm_model: llama3.1:latest
+  grafana_url: http://localhost:3000     # browser-facing, used for "open trace" links (make kind-forward)
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: support-agent
+  namespace: agentops
+  labels: { app: support-agent }
+spec:
+  # 1 replica for the demo: POST /admin/config changes only the pod it hits. With more
+  # replicas, change the agent-config ConfigMap and roll out (make kind-fault-cost / kind-fault-index),
+  # which is also how a real prompt/index change ships.
+  replicas: 1
+  selector:
+    matchLabels: { app: support-agent }
+  template:
+    metadata:
+      labels: { app: support-agent }
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: support-agent
+          image: beyond-rag-agentops:dev
+          imagePullPolicy: IfNotPresent
+          command: ["node", "--require", "./dist/telemetry.js", "dist/agent/server.js"]
+          env:
+            - { name: OTEL_SERVICE_NAME, value: support-agent }
+            - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector:4318" }
+            - { name: OTEL_METRIC_EXPORT_INTERVAL, value: "10000" }
+            - name: K8S_POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - { name: OTEL_RESOURCE_ATTRIBUTES, value: "service.namespace=agentops,service.version=1.4.2,deployment.environment.name=kind,k8s.pod.name=$(K8S_POD_NAME)" }
+            - { name: PORT, value: "8080" }
+            - { name: ORDER_TOOL_URL, value: "http://order-tool:8081" }
+            - { name: VECTOR_STORE, value: qdrant }
+            - { name: QDRANT_URL, value: "http://qdrant:6333" }
+            - { name: GENAI_PROVIDER, value: ollama }
+            - { name: PROMPT_VERSION, valueFrom: { configMapKeyRef: { name: agent-config, key: prompt_version } } }
+            - { name: RETRIEVAL_TOP_K, valueFrom: { configMapKeyRef: { name: agent-config, key: top_k } } }
+            - { name: INDEX_VERSION, valueFrom: { configMapKeyRef: { name: agent-config, key: index_version } } }
+            - { name: MAX_STEPS, valueFrom: { configMapKeyRef: { name: agent-config, key: max_steps } } }
+            - { name: LLM_BASE_URL, valueFrom: { configMapKeyRef: { name: agent-config, key: llm_base_url } } }
+            - { name: LLM_MODEL, valueFrom: { configMapKeyRef: { name: agent-config, key: llm_model } } }
+            - { name: LLM_MODE, valueFrom: { configMapKeyRef: { name: agent-config, key: llm_mode } } }
+            - { name: REAL_LLM_BASE_URL, valueFrom: { configMapKeyRef: { name: agent-config, key: real_llm_base_url } } }
+            - { name: REAL_LLM_MODEL, valueFrom: { configMapKeyRef: { name: agent-config, key: real_llm_model } } }
+            - { name: GRAFANA_URL, valueFrom: { configMapKeyRef: { name: agent-config, key: grafana_url } } }
+          ports:
+            - { name: http, containerPort: 8080 }
+          # Checks THIS process only. Never make readiness depend on the LLM provider:
+          # one bad minute at the provider would pull every pod out of service at once.
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            periodSeconds: 5
+          livenessProbe:
+            httpGet: { path: /healthz, port: 8080 }
+            periodSeconds: 10
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          resources:
+            requests: { cpu: 100m, memory: 256Mi }
+            limits: { memory: 512Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: support-agent
+  namespace: agentops
+spec:
+  selector: { app: support-agent }
+  ports:
+    - { name: http, port: 8080, targetPort: 8080 }

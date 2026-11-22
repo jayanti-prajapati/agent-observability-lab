@@ -1,0 +1,89 @@
+# The tool runs in its own pod with its own identity and a locked-down network (slide 10).
+# If a prompt injection convinces the agent to misuse a tool, the network still says no.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: order-tool
+  namespace: agentops
+automountServiceAccountToken: false
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: order-tool
+  namespace: agentops
+  labels: { app: order-tool }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: order-tool }
+  template:
+    metadata:
+      labels: { app: order-tool }
+    spec:
+      serviceAccountName: order-tool
+      securityContext:
+        runAsNonRoot: true
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: order-tool
+          image: beyond-rag-agentops:dev
+          imagePullPolicy: IfNotPresent
+          command: ["node", "--require", "./dist/telemetry.js", "dist/order-tool/server.js"]
+          env:
+            - { name: OTEL_SERVICE_NAME, value: order-tool }
+            - { name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector:4318" }
+            - { name: OTEL_METRIC_EXPORT_INTERVAL, value: "10000" }
+            - name: K8S_POD_NAME
+              valueFrom: { fieldRef: { fieldPath: metadata.name } }
+            - { name: OTEL_RESOURCE_ATTRIBUTES, value: "service.namespace=agentops,service.version=1.4.2,deployment.environment.name=kind,k8s.pod.name=$(K8S_POD_NAME)" }
+            - { name: PORT, value: "8081" }
+          ports:
+            - { name: http, containerPort: 8081 }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          readinessProbe:
+            httpGet: { path: /healthz, port: 8081 }
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+            limits: { memory: 256Mi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: order-tool
+  namespace: agentops
+spec:
+  selector: { app: order-tool }
+  ports:
+    - { name: http, port: 8081, targetPort: 8081 }
+---
+# Only the agent may call the tool, and the tool may only talk to DNS and the collector.
+# (Enforced only if your CNI supports NetworkPolicy. Recent kind versions do.)
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: order-tool-lockdown
+  namespace: agentops
+spec:
+  podSelector:
+    matchLabels: { app: order-tool }
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - podSelector: { matchLabels: { app: support-agent } }
+      ports:
+        - { protocol: TCP, port: 8081 }
+  egress:
+    - to:
+        - namespaceSelector: {}
+          podSelector: { matchLabels: { k8s-app: kube-dns } }
+      ports:
+        - { protocol: UDP, port: 53 }
+        - { protocol: TCP, port: 53 }
+    - to:
+        - podSelector: { matchLabels: { app: otel-collector } }
+      ports:
+        - { protocol: TCP, port: 4318 }

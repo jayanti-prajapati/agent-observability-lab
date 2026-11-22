@@ -1,0 +1,9 @@
+apiVersion: 1
+
+providers:
+  - name: AgentOps
+    type: file
+    folder: AgentOps
+    options:
+      path: /otel-lgtm/agentops-dashboards
+      foldersFromFilesStructure: false

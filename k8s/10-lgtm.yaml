@@ -1,0 +1,70 @@
+# Grafana + Tempo + Prometheus + Loki in one pod (grafana/otel-lgtm), for demos only.
+# In production you would run these separately (Helm charts: kube-prometheus-stack, tempo, loki).
+# The AgentOps dashboard ConfigMap is created by `make kind-deploy` from grafana/dashboards/.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: agentops-dashboards-provider
+  namespace: agentops
+data:
+  agentops.yaml: |
+    apiVersion: 1
+    providers:
+      - name: AgentOps
+        type: file
+        folder: AgentOps
+        options:
+          path: /otel-lgtm/agentops-dashboards
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: lgtm
+  namespace: agentops
+  labels: { app: lgtm }
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: lgtm }
+  template:
+    metadata:
+      labels: { app: lgtm }
+    spec:
+      containers:
+        - name: lgtm
+          image: grafana/otel-lgtm:0.40.0
+          env:
+            - { name: GF_AUTH_ANONYMOUS_ENABLED, value: "true" }
+            - { name: GF_AUTH_ANONYMOUS_ORG_ROLE, value: Admin }
+          ports:
+            - { name: grafana, containerPort: 3000 }
+            - { name: otlp-grpc, containerPort: 4317 }
+            - { name: otlp-http, containerPort: 4318 }
+            - { name: prometheus, containerPort: 9090 }
+          resources:
+            requests: { cpu: 250m, memory: 1Gi }
+            limits: { memory: 2Gi }
+          volumeMounts:
+            - name: provider
+              mountPath: /otel-lgtm/grafana/conf/provisioning/dashboards/agentops.yaml
+              subPath: agentops.yaml
+            - name: dashboards
+              mountPath: /otel-lgtm/agentops-dashboards
+      volumes:
+        - name: provider
+          configMap: { name: agentops-dashboards-provider }
+        - name: dashboards
+          configMap: { name: agentops-dashboards }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: lgtm
+  namespace: agentops
+spec:
+  selector: { app: lgtm }
+  ports:
+    - { name: grafana, port: 3000, targetPort: 3000 }
+    - { name: otlp-grpc, port: 4317, targetPort: 4317 }
+    - { name: otlp-http, port: 4318, targetPort: 4318 }
+    - { name: prometheus, port: 9090, targetPort: 9090 }

@@ -1,0 +1,33 @@
+{
+  "name": "beyond-rag-agentops",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Demo for 'Beyond RAG: Operating Production-Grade AI Agents with Kubernetes, OpenTelemetry and Grafana' (X-Ops Conference Dubai 2026)",
+  "type": "commonjs",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "start:agent": "node --require ./dist/telemetry.js dist/agent/server.js",
+    "start:tool": "node --require ./dist/telemetry.js dist/order-tool/server.js",
+    "start:llm": "node --require ./dist/telemetry.js dist/mock-llm/server.js",
+    "local": "node dist/scripts/local.js",
+    "load": "node dist/scripts/load.js",
+    "fault": "node dist/scripts/fault.js",
+    "evals": "node dist/scripts/evals.js"
+  },
+  "dependencies": {
+    "@opentelemetry/api": "1.10.0",
+    "@opentelemetry/auto-instrumentations-node": "0.83.1",
+    "@opentelemetry/sdk-node": "0.301.2",
+    "@qdrant/js-client-rest": "1.20.0",
+    "fastify": "5.12.8",
+    "openai": "6.49.0"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.2",
+    "typescript": "5.9.3"
+  }
+}

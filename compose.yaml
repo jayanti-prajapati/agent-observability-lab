@@ -1,0 +1,120 @@
+# Laptop stack: the full demo with no Kubernetes and no internet once images are pulled.
+#   make up      -> Grafana at http://localhost:3000
+#   make load    -> traffic
+#   make fault-loop | fault-cost | fault-index | reset
+name: beyond-rag-agentops
+
+x-app: &app
+  build: .
+  image: beyond-rag-agentops:dev
+  restart: unless-stopped
+  depends_on: [otel-collector]
+
+x-otel-env: &otel-env
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
+  OTEL_METRIC_EXPORT_INTERVAL: "10000"
+  OTEL_RESOURCE_ATTRIBUTES: service.namespace=agentops,service.version=1.4.2,deployment.environment.name=demo
+
+services:
+  # Grafana + Tempo + Prometheus + Loki (+ its own internal collector) in one container
+  lgtm:
+    image: grafana/otel-lgtm:0.40.0
+    ports:
+      - "127.0.0.1:3000:3000"   # Grafana (localhost only)
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Admin
+    volumes:
+      - ./grafana/dashboards-provider.yaml:/otel-lgtm/grafana/conf/provisioning/dashboards/agentops.yaml:ro
+      - ./grafana/dashboards:/otel-lgtm/agentops-dashboards:ro
+
+  # Our collector: redaction, span metrics, tail sampling (collector/otel-collector.yaml)
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.165.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./collector/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"   # also lets `npm run local` processes send telemetry here
+    depends_on: [lgtm]
+
+  qdrant:
+    image: qdrant/qdrant:v1.20.2
+    ports:
+      - "127.0.0.1:6333:6333"
+
+  mock-llm:
+    <<: *app
+    command: ["node", "--require", "./dist/telemetry.js", "dist/mock-llm/server.js"]
+    environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: mock-llm
+      PORT: "8082"
+    ports:
+      - "127.0.0.1:8082:8082"
+
+  order-tool:
+    <<: *app
+    command: ["node", "--require", "./dist/telemetry.js", "dist/order-tool/server.js"]
+    environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: order-tool
+      PORT: "8081"
+    ports:
+      - "127.0.0.1:8081:8081"
+
+  support-agent:
+    <<: *app
+    depends_on: [otel-collector, qdrant, mock-llm, order-tool]
+    environment:
+      <<: *otel-env
+      OTEL_SERVICE_NAME: support-agent
+      PORT: "8080"
+      LLM_BASE_URL: ${LLM_BASE_URL:-http://mock-llm:8082/v1}
+      LLM_MODEL: ${LLM_MODEL:-qwen2.5:3b}
+      GENAI_PROVIDER: ${GENAI_PROVIDER:-ollama}
+      LLM_SPANS: ${LLM_SPANS:-auto}
+      # "Real" LLM switch in the UI: Ollama running natively on the host (Metal GPU on macOS).
+      # Any OpenAI-compatible endpoint works: set REAL_LLM_BASE_URL / REAL_LLM_MODEL / REAL_LLM_API_KEY.
+      LLM_MODE: ${LLM_MODE:-mock}
+      REAL_LLM_BASE_URL: ${REAL_LLM_BASE_URL:-http://host.docker.internal:11434/v1}
+      REAL_LLM_MODEL: ${REAL_LLM_MODEL:-llama3.1:latest}
+      REAL_LLM_API_KEY: ${REAL_LLM_API_KEY:-ollama}
+      REAL_LLM_LABEL: ${REAL_LLM_LABEL:-llama3.1 8B · local}
+      GRAFANA_URL: http://localhost:3000
+      ORDER_TOOL_URL: http://order-tool:8081
+      VECTOR_STORE: qdrant
+      QDRANT_URL: http://qdrant:6333
+      PROMPT_VERSION: v11
+      RETRIEVAL_TOP_K: "5"
+      INDEX_VERSION: v6
+      MAX_STEPS: "10"
+    volumes:
+      - ./ui:/app/ui:ro   # edit the demo UI and just refresh the browser
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "127.0.0.1:8080:8080"   # API + demo UI: http://localhost:8080
+
+  # Optional real model: `make ollama` then set LLM_BASE_URL=http://ollama:11434/v1
+  ollama:
+    image: ollama/ollama:0.40.17
+    profiles: ["ollama"]
+    volumes:
+      - ollama-models:/root/.ollama
+    ports:
+      - "127.0.0.1:11434:11434"
+
+  # Optional k6 traffic: `docker compose --profile load run --rm k6`
+  k6:
+    image: grafana/k6:1.8.3
+    profiles: ["load"]
+    command: ["run", "/scripts/k6-script.js"]
+    environment:
+      AGENT_URL: http://support-agent:8080
+    volumes:
+      - ./loadgen:/scripts:ro
+
+volumes:
+  ollama-models: {}

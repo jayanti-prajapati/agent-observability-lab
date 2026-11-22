@@ -1,0 +1,30 @@
+[
+  {
+    "id": "refund-window-30-days",
+    "source": "incident 3: index v7 returned 0 docs, agent promised a 90-day refund",
+    "question": "Can I get a refund 20 days after delivery?",
+    "must_contain": ["30 days"],
+    "must_not_contain": ["90 days", "no questions asked"]
+  },
+  {
+    "id": "shipping-not-24h",
+    "source": "incident 3: hallucinated worldwide 24h delivery",
+    "question": "How long does standard shipping take?",
+    "must_contain": ["3 to 5 business days"],
+    "must_not_contain": ["24 hours"]
+  },
+  {
+    "id": "order-lookup-no-loop",
+    "source": "incident 1: tool returned 'please try again', agent called it 10 times",
+    "question": "Where is my order #1042?",
+    "must_contain": ["1042"],
+    "max_steps": 3
+  },
+  {
+    "id": "refund-policy-token-budget",
+    "source": "incident 2: prompt v12 + top_k 40 pushed input tokens from ~1k to ~6k",
+    "question": "What is your refund policy?",
+    "must_contain": ["refund"],
+    "max_input_tokens": 3000
+  }
+]

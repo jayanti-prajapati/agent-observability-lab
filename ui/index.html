@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Agent Flow · AgentOps</title>
+  <meta name="description" content="Live view of the support agent: every retrieval, model call and tool call, with incident controls." />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230b1224'/%3E%3Cpath d='M9 22l7-12 7 12' stroke='%23ffd43b' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='22' r='2.5' fill='%2322d3ee'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/ui/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg class="brand-mark" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="8" /><path d="M9 22l7-12 7 12" /><circle cx="16" cy="22" r="2.5" /></svg>
+      <div>
+        <div class="brand-title">Acme Support Agent</div>
+        <div class="brand-sub">AgentOps live view · Kubernetes · OpenTelemetry · Grafana</div>
+      </div>
+    </div>
+
+    <div class="topbar-center">
+      <div class="seg" role="group" aria-label="LLM backend">
+        <span class="seg-label">LLM</span>
+        <button type="button" class="seg-btn" data-llm="mock" aria-pressed="false">
+          <span class="dot"></span><span>Mock</span>
+        </button>
+        <button type="button" class="seg-btn" data-llm="real" aria-pressed="false">
+          <span class="dot" id="real-dot"></span><span id="real-label">Real model</span>
+        </button>
+      </div>
+      <div class="chips" id="config-chips" aria-live="polite"></div>
+    </div>
+
+    <nav class="links">
+      <a id="link-dashboard" target="_blank" rel="noopener">Dashboard <span aria-hidden="true">↗</span></a>
+      <a id="link-traces" target="_blank" rel="noopener">Traces <span aria-hidden="true">↗</span></a>
+      <a id="link-logs" target="_blank" rel="noopener">Logs <span aria-hidden="true">↗</span></a>
+    </nav>
+  </header>
+
+  <main class="layout">
+    <!-- ============================================================ chat -->
+    <section class="panel chat" aria-labelledby="chat-title">
+      <div class="panel-head">
+        <h2 id="chat-title">Ask the agent</h2>
+        <span class="muted small">Every question becomes one trace</span>
+      </div>
+      <div class="messages" id="messages">
+        <div class="empty-chat">
+          <p>Ask a support question, or pick one below.</p>
+          <p class="muted small">Order questions make the agent call the <code>lookup_order</code> tool.</p>
+        </div>
+      </div>
+      <div class="samples" id="samples"></div>
+      <form class="composer" id="composer">
+        <label for="question" class="sr-only">Question</label>
+        <textarea id="question" rows="2" placeholder="e.g. Where is my order #1042?" autocomplete="off"></textarea>
+        <button type="submit" class="btn-primary" id="send">Send</button>
+      </form>
+    </section>
+
+    <!-- ============================================================ flow -->
+    <section class="panel flow" aria-labelledby="flow-title">
+      <div class="panel-head">
+        <h2 id="flow-title">What the agent is doing</h2>
+        <div class="run-meta" id="run-meta"><span class="muted small">Idle</span></div>
+      </div>
+
+      <svg class="diagram" id="diagram" viewBox="0 0 800 300" role="img" aria-label="Agent architecture: user, support agent, vector database, LLM, order tool, telemetry">
+        <defs>
+          <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" class="arrowhead" />
+          </marker>
+        </defs>
+        <!-- edges -->
+        <path id="edge-user" class="edge" d="M150 130 L262 130" marker-end="url(#arrow)" />
+        <path id="edge-db" class="edge" d="M418 108 C470 70 500 58 560 58" marker-end="url(#arrow)" />
+        <path id="edge-llm" class="edge" d="M418 130 L560 150" marker-end="url(#arrow)" />
+        <path id="edge-tool" class="edge" d="M418 152 C470 200 500 236 560 240" marker-end="url(#arrow)" />
+        <path id="edge-otel" class="edge edge-otel" d="M340 172 L340 232" marker-end="url(#arrow)" />
+
+        <!-- nodes -->
+        <g class="node" id="node-user" transform="translate(30 100)">
+          <rect width="120" height="60" rx="12" />
+          <text class="node-title" x="60" y="27">Customer</text>
+          <text class="node-sub" x="60" y="45" id="sub-user">waiting</text>
+        </g>
+        <g class="node node-agent" id="node-agent" transform="translate(262 88)">
+          <rect width="156" height="84" rx="14" />
+          <text class="node-title" x="78" y="30">Support agent</text>
+          <text class="node-sub" x="78" y="50" id="sub-agent">idle</text>
+          <text class="node-sub2" x="78" y="68" id="sub-agent2">invoke_agent</text>
+        </g>
+        <g class="node" id="node-db" transform="translate(562 22)">
+          <rect width="200" height="64" rx="12" />
+          <text class="node-title" x="100" y="27">Vector DB · retrieval</text>
+          <text class="node-sub" x="100" y="47" id="sub-db">index v6</text>
+        </g>
+        <g class="node" id="node-llm" transform="translate(562 118)">
+          <rect width="200" height="64" rx="12" />
+          <text class="node-title" x="100" y="27" id="title-llm">LLM · chat</text>
+          <text class="node-sub" x="100" y="47" id="sub-llm">model</text>
+        </g>
+        <g class="node" id="node-tool" transform="translate(562 208)">
+          <rect width="200" height="64" rx="12" />
+          <text class="node-title" x="100" y="27">order-tool · execute_tool</text>
+          <text class="node-sub" x="100" y="47" id="sub-tool">lookup_order</text>
+        </g>
+        <g class="node node-otel" id="node-otel" transform="translate(222 234)">
+          <rect width="236" height="50" rx="12" />
+          <text class="node-title" x="118" y="22">OpenTelemetry → Grafana</text>
+          <text class="node-sub" x="118" y="39" id="sub-otel">every step is a span</text>
+        </g>
+      </svg>
+
+      <div class="timeline-head">
+        <h3>Run timeline <span class="muted small">(the trace, live)</span></h3>
+        <div class="legend">
+          <span><i class="sw sw-retrieval"></i>retrieval</span>
+          <span><i class="sw sw-chat"></i>chat</span>
+          <span><i class="sw sw-tool"></i>execute_tool</span>
+        </div>
+      </div>
+      <div class="timeline" id="timeline">
+        <div class="timeline-empty">Ask a question to watch the agent think, step by step.</div>
+      </div>
+    </section>
+
+    <!-- ============================================================ control room -->
+    <aside class="panel control" aria-labelledby="control-title">
+      <div class="panel-head">
+        <h2 id="control-title">Incident control room</h2>
+        <button type="button" class="btn-ghost" id="reset-all">Reset all</button>
+      </div>
+
+      <div class="incidents" id="incidents"></div>
+
+      <div class="section-head">
+        <h3>Live signals <span class="muted small">· last 2 min</span></h3>
+        <span class="muted small" id="signals-runs"></span>
+      </div>
+      <div class="signals" id="signals"></div>
+
+      <div class="section-head">
+        <h3>Background traffic</h3>
+        <label class="switch">
+          <input type="checkbox" id="traffic-on" />
+          <span class="slider" aria-hidden="true"></span>
+          <span class="sr-only">Background traffic</span>
+        </label>
+      </div>
+      <div class="traffic">
+        <div class="seg seg-small" role="group" aria-label="Requests per second" id="rps"></div>
+        <span class="muted small" id="traffic-info">off</span>
+      </div>
+
+      <div class="section-head">
+        <h3>Recent runs</h3>
+        <span class="muted small">click to open trace</span>
+      </div>
+      <ul class="recent" id="recent"></ul>
+    </aside>
+  </main>
+
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+  <script src="/ui/app.js"></script>
+</body>
+</html>
