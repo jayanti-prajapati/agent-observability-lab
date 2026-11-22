@@ -171,6 +171,10 @@ Any OpenAI-compatible endpoint works through `LLM_BASE_URL`, `LLM_MODEL` and `LL
 | `MAX_STEPS` | `10` | Hard cap on LLM calls per run |
 | `OTEL_*` | standard | Exporter endpoint, protocol, service name, resource attributes |
 
-## Before publishing
+## Security note
 
-Add a license and decide whether to keep the `/admin/*` endpoints. They are unauthenticated on purpose for the demo, so never expose them outside a local environment.
+The `/admin/*` endpoints (incident toggles, LLM switch, traffic) are unauthenticated on purpose for the demo. Compose binds every port to `127.0.0.1`. Never expose them outside a local environment.
+
+## License
+
+[MIT](LICENSE)

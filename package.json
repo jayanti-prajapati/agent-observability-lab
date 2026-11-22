@@ -2,6 +2,7 @@
   "name": "beyond-rag-agentops",
   "version": "1.0.0",
   "private": true,
+  "license": "MIT",
   "description": "Demo for 'Beyond RAG: Operating Production-Grade AI Agents with Kubernetes, OpenTelemetry and Grafana' (X-Ops Conference Dubai 2026)",
   "type": "commonjs",
   "engines": {
