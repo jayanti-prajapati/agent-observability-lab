@@ -1,4 +1,6 @@
-# Beyond RAG: AgentOps demo
+# Agent Observability Lab
+
+> **Build agents you can see.** Break an AI agent on purpose, then find out why with OpenTelemetry, Prometheus, Tempo and Grafana.
 
 Companion repo for **"Beyond RAG: Operating Production-Grade AI Agents with Kubernetes, OpenTelemetry and Grafana"** (X-Ops Conference Dubai 2026).
 

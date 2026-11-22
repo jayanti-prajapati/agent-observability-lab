@@ -11,8 +11,8 @@
  */
 import { metrics, trace } from '@opentelemetry/api';
 
-export const tracer = trace.getTracer('beyond-rag-agentops', '1.0.0');
-const meter = metrics.getMeter('beyond-rag-agentops', '1.0.0');
+export const tracer = trace.getTracer('agent-observability-lab', '1.0.0');
+const meter = metrics.getMeter('agent-observability-lab', '1.0.0');
 
 export const runSteps = meter.createHistogram('agent.run.steps', {
   description: 'LLM calls (steps) per agent run',

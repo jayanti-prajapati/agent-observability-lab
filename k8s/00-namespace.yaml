@@ -3,4 +3,4 @@ kind: Namespace
 metadata:
   name: agentops
   labels:
-    app.kubernetes.io/part-of: beyond-rag-agentops
+    app.kubernetes.io/part-of: agent-observability-lab

@@ -27,7 +27,7 @@ spec:
         seccompProfile: { type: RuntimeDefault }
       containers:
         - name: order-tool
-          image: beyond-rag-agentops:dev
+          image: agent-observability-lab:dev
           imagePullPolicy: IfNotPresent
           command: ["node", "--require", "./dist/telemetry.js", "dist/order-tool/server.js"]
           env:

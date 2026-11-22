@@ -1,7 +1,7 @@
-# Beyond RAG: AgentOps demo. Run `make help`.
+# Agent Observability Lab. Run `make help`.
 AGENT_URL ?= http://localhost:8080
 TOOL_URL  ?= http://localhost:8081
-APP_IMAGE ?= beyond-rag-agentops:dev
+APP_IMAGE ?= agent-observability-lab:dev
 CLUSTER   ?= agentops
 NS        ?= agentops
 Q         ?= Where is my order \#1042?

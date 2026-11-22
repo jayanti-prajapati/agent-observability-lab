@@ -2,11 +2,11 @@
 #   make up      -> Grafana at http://localhost:3000
 #   make load    -> traffic
 #   make fault-loop | fault-cost | fault-index | reset
-name: beyond-rag-agentops
+name: agent-observability-lab
 
 x-app: &app
   build: .
-  image: beyond-rag-agentops:dev
+  image: agent-observability-lab:dev
   restart: unless-stopped
   depends_on: [otel-collector]
 

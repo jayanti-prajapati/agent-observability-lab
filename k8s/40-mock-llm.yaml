@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: mock-llm
-          image: beyond-rag-agentops:dev
+          image: agent-observability-lab:dev
           imagePullPolicy: IfNotPresent
           command: ["node", "--require", "./dist/telemetry.js", "dist/mock-llm/server.js"]
           env:

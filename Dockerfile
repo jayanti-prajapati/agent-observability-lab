@@ -15,7 +15,7 @@ COPY evals ./evals
 COPY ui ./ui
 COPY package.json ./
 # Versions baked into the image are visible to `docker inspect` and match span attributes
-LABEL org.opencontainers.image.title="beyond-rag-agentops" \
+LABEL org.opencontainers.image.title="agent-observability-lab" \
       ai.prompt.version.default="v11" \
       ai.index.version.default="v6"
 USER node
