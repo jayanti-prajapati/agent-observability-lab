@@ -4,7 +4,7 @@
  *
  * LLM_SPANS=auto (default): @opentelemetry/instrumentation-openai creates the `chat` span and
  *   the gen_ai.client.* metrics automatically (see src/telemetry.ts).
- * LLM_SPANS=manual: the hand-written span below is used instead (this is the slide 14 code).
+ * LLM_SPANS=manual: the hand-written span below is used instead (one LLM call, instrumented by hand).
  */
 import OpenAI from 'openai';
 import { SpanKind, SpanStatusCode } from '@opentelemetry/api';
@@ -33,7 +33,7 @@ export function callLLM(backend: LlmBackend, messages: Message[], tools?: Tool[]
   return callLLMManual(backend, messages, tools);
 }
 
-// ---- SLIDE 14: one LLM call, instrumented by hand -------------------------------------------
+// ---- One LLM call, instrumented by hand ----------------------------------------------------
 async function callLLMManual(backend: LlmBackend, messages: Message[], tools?: Tool[]): Promise<Completion> {
   const model = backend.model;
   const endpoint = new URL(backend.baseUrl);

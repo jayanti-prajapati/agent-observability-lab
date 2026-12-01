@@ -2,8 +2,6 @@
 
 > **Build agents you can see.** Break an AI agent on purpose, then find out why with OpenTelemetry, Prometheus, Tempo and Grafana.
 
-Companion repo for **"Beyond RAG: Operating Production-Grade AI Agents with Kubernetes, OpenTelemetry and Grafana"** (X-Ops Conference Dubai 2026).
-
 A TypeScript support agent with retrieval and a tool. It is traced end to end with OpenTelemetry GenAI semantic conventions and shown in Grafana. Three production incidents can be injected and diagnosed live.
 
 **Start here: the agent UI at http://localhost:8080.** Ask questions and watch every retrieval, model call and tool call happen live. You can switch between the offline mock and a real model, and toggle the three incidents with one click.
@@ -52,7 +50,7 @@ No Docker? Run the three services as local Node processes with `make local`. Tha
 | **LLM switch** (top bar) | **Mock**: offline, deterministic, so every incident reproduces exactly. **Real**: `llama3.1` via Ollama on your Mac's GPU (or any OpenAI-compatible API). Switches live, no restart |
 | **Incident control room** | One toggle per incident (stuck / the fix / expensive / wrong-but-green), each with a "Find traces" TraceQL link |
 | **Live signals** | The 4 + 2 signals over the last 2 minutes, computed in the agent. The dashed "HTTP errors" tile is the classic view that stays green |
-| **Background traffic** | 0.5-3 req/s of realistic questions with simulated thumbs up/down, so the Grafana panels fill while you talk |
+| **Background traffic** | 0.5-3 req/s of realistic questions with simulated thumbs up/down, so the Grafana panels always have data |
 
 Runs started from the UI set `app.sampling.force=true`, and the Collector's `keep-forced` tail-sampling rule always keeps them, so "Open trace" never points at a sampled-away trace. It's the "debug header" pattern. Traces show up about 15 s after a run, because the sampler waits 10 s to see the whole trace.
 
@@ -69,11 +67,11 @@ Then click **Real** in the UI. In Compose, the agent reaches the host's Ollama t
 What the real model taught us (tested with `llama3.1` 8B on an M2 Pro):
 
 - **Tool gating matters.** Offered `lookup_order` on every question, the 8B model called it for refund and shipping questions too, then answered wrongly. The agent now offers tools only when the question contains an order number (`toolsFor()` in `src/agent/tools.ts`; the span attribute `app.tools.offered` shows which tools were offered).
-- **The same incident produces different failure shapes.** With "please try again" from the tool, three runs gave three outcomes: (1) the model wrote the tool call as text, a **schema error**, now detected as outcome `malformed_tool_call` with metric `agent.llm.malformed_tool_calls`; (2) it looped 7 times and then called a garbled tool name with a **hallucinated order ID**; (3) it retried 3 times and gave up. In another run it **invented an order status**. The mock gives the deterministic version for the stage; the real model shows why you trace.
+- **The same incident produces different failure shapes.** With "please try again" from the tool, three runs gave three outcomes: (1) the model wrote the tool call as text, a **schema error**, now detected as outcome `malformed_tool_call` with metric `agent.llm.malformed_tool_calls`; (2) it looped 7 times and then called a garbled tool name with a **hallucinated order ID**; (3) it retried 3 times and gave up. In another run it **invented an order status**. The mock gives the deterministic version; the real model shows why you trace.
 - **Wrong but green becomes useless but green.** With an empty index, `llama3.1` honestly answers "I don't know" to everything, where the mock answers confidently wrong. Empty retrieval and thumbs-down catch both.
 - **Grounding is a proxy.** "A tool was called" isn't grounding: the model invented data after a failed tool call. Now an answer only counts as grounded when the last tool call returned real data, or, for non-tool questions, when documents were retrieved.
 - **Expensive also means slow.** The v12 + top_k 40 release took input tokens from ~700 to ~4,900 and latency from ~3 s to ~27 s on a laptop GPU.
-- **Laptop limits:** `llama3.1` 8B with a 16k context uses ~8.6 GB on top of Docker's VM, so on a 16 GB Mac some calls take 10-20 s. On stage, use the mock for the guaranteed incidents and the real model for one live "watch it think" moment, or pick a smaller model (`REAL_LLM_MODEL=qwen2.5:3b`).
+- **Laptop limits:** `llama3.1` 8B with a 16k context uses ~8.6 GB on top of Docker's VM, so on a 16 GB Mac some calls take 10-20 s. Use the mock for reproducible incidents and the real model to watch it think, or pick a smaller model (`REAL_LLM_MODEL=qwen2.5:3b`).
 
 ## The three incidents
 
@@ -121,7 +119,7 @@ make reset
 
 Metrics: `gen_ai.client.token.usage`, `gen_ai.client.operation.duration`, `gen_ai.retrieval.duration`, `agent.run.steps`, `agent.retrieval.results`, `agent.cost.usd`, `agent.feedback`, `agent.inflight.runs`, plus RED metrics generated from spans by the Collector.
 
-### Notes from building it (good Q&A material)
+### Notes from building it
 
 - **Semconv drift is real.** `@opentelemetry/instrumentation-openai` 0.23 implements semconv 1.36 and emits `gen_ai.system`, not `gen_ai.provider.name` (1.37+). The Collector's `transform/genai_semconv` processor normalises it in one place.
 - **Collector component names changed.** Recent Collector versions use `span_metrics`, `k8s_attributes`, `otlp_grpc` and `otlp_http`; the old names (`spanmetrics`, `k8sattributes`, `otlp`, `otlphttp`) are deprecated aliases.
@@ -129,8 +127,8 @@ Metrics: `gen_ai.client.token.usage`, `gen_ai.client.operation.duration`, `gen_a
 - **CommonJS on purpose.** Auto-instrumentation patches modules at `require` time, which is why the services start with `node --require ./dist/telemetry.js`.
 - **Span metrics before sampling.** The Collector computes metrics from 100% of spans, then tail-samples traces: it keeps errors, slow runs, expensive runs, loops and empty retrievals, plus 25% of everything else. In the test run it kept ~37% of traces.
 - **Tail-sampling gotcha:** `numeric_attribute` treats a bound of `0` as "not set". `min_value: 0, max_value: 0` crashed the Collector, and `max_value: 0` silently became "no upper limit", which kept 100% of traces. "Exactly zero results" is written as an `ottl_condition` instead. The Collector's own metrics (`otelcol_processor_tail_sampling_count_traces_sampled{policy=...}` on port 8888) are how this was found: monitor the monitor.
-- **Exemplars vs sampling:** exemplars are taken from 100% of spans, so during normal traffic about 3 in 4 exemplar dots point at traces that were sampled away. Incident runs are always kept, so on stage, click the dots on the spike.
-- **Cost per run, not per hour:** cost per hour scales with traffic. The headline stat is cost per run, which matches the "95% of runs cost less than X" SLO from the talk.
+- **Exemplars vs sampling:** exemplars are taken from 100% of spans, so during normal traffic about 3 in 4 exemplar dots point at traces that were sampled away. Incident runs are always kept, so click the dots on the spike.
+- **Cost per run, not per hour:** cost per hour scales with traffic. The headline stat is cost per run, which matches an SLO like "95% of runs cost less than X".
 
 ## Kubernetes (kind)
 
@@ -145,7 +143,7 @@ make kind-fault-cost      # the realistic way: change the ConfigMap and roll out
 make kind-reset
 ```
 
-`k8s/` shows the platform patterns from the talk:
+`k8s/` shows the platform patterns for running agents:
 - the tool in its own pod with a `NetworkPolicy` (ingress only from the agent; egress only to DNS and the Collector);
 - readiness probes that never depend on the LLM provider;
 - a Collector with `k8s_attributes` and RBAC.
@@ -167,7 +165,7 @@ Any OpenAI-compatible endpoint works through `LLM_BASE_URL`, `LLM_MODEL` and `LL
 |---|---|---|
 | `LLM_BASE_URL` | `http://localhost:8082/v1` | OpenAI-compatible endpoint |
 | `LLM_MODEL` | `qwen2.5:3b` | Model name |
-| `LLM_SPANS` | `auto` | `auto` (official instrumentation) or `manual` (slide-14 code) |
+| `LLM_SPANS` | `auto` | `auto` (official instrumentation) or `manual` (hand-written span in `src/agent/llm.ts`) |
 | `VECTOR_STORE` | `memory` | `memory` or `qdrant` |
 | `PROMPT_VERSION` / `RETRIEVAL_TOP_K` / `INDEX_VERSION` | `v11` / `5` / `v6` | Defaults; changed live via `/admin/config` |
 | `MAX_STEPS` | `10` | Hard cap on LLM calls per run |

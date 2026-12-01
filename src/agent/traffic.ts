@@ -1,6 +1,6 @@
 /**
  * Background traffic, switchable from the demo UI, so the dashboards have something to show
- * while you talk. It calls this service's own POST /ask over HTTP so the traces look exactly
+ * at any time. It calls this service's own POST /ask over HTTP so the traces look exactly
  * like real user traffic.
  */
 import { feedback } from '../otel';

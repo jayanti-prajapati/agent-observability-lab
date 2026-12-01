@@ -1,6 +1,6 @@
 /**
  * Vector store: Qdrant (the real thing, for Compose/Kubernetes) or in-memory (zero-dependency
- * fallback for `npm run local`, or if Qdrant dies on stage).
+ * fallback for `npm run local`, or if Qdrant is unavailable).
  *
  * Both build two indexes from the same knowledge base:
  *   kb_v6: documents embedded with hash-embed-a (matches the query side)

@@ -27,7 +27,7 @@ const QUESTIONS = [
   'How do I return an item?',
   'My blender arrived damaged, what should I do?',
   'Can I cancel my order after it was packed?',
-  'Which payment methods do you accept? Is cash on delivery available in Dubai?',
+  'Which payment methods do you accept? Is cash on delivery available in the UAE?',
   'Do gift cards expire?',
   'Does the warranty cover water damage on electronics?',
   'Do you price match flash sales?',

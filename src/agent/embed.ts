@@ -5,7 +5,7 @@
  * from one model are meaningless to the other. Exactly like re-embedding an index with a new
  * embedding model but forgetting to update the query side (incident 3: "wrong but green").
  *
- * No network, no GPU, deterministic: safe for a conference stage.
+ * No network, no GPU, deterministic: safe for offline demos.
  */
 export const EMBED_DIM = 1024;
 

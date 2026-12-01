@@ -1,5 +1,5 @@
 /**
- * mock-llm: an OpenAI-compatible /v1/chat/completions server for stages without Wi-Fi or GPUs.
+ * mock-llm: an OpenAI-compatible /v1/chat/completions server for demos without network access or GPUs.
  *
  * It behaves like a small, obedient model, which is what makes the incidents emerge for real
  * rather than being scripted:

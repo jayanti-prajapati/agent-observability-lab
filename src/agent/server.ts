@@ -14,7 +14,7 @@
  *   GET|POST /admin/config    raw runtime config; POST /admin/reset restores defaults
  *
  * The /admin endpoints are unauthenticated on purpose (local demo). Compose publishes ports on
- * 127.0.0.1 only, so nobody else on the conference Wi-Fi can flip your incidents.
+ * 127.0.0.1 only, so nobody else on a shared network can flip your incidents.
  */
 import Fastify from 'fastify';
 import fs from 'node:fs';

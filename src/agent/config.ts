@@ -2,8 +2,8 @@
  * Runtime configuration for the agent.
  *
  * Defaults come from env vars (in Kubernetes: the agent-config ConfigMap). The demo UI and the
- * fault targets change them live through the /admin endpoints, so incidents switch instantly on
- * stage without a redeploy. In a real system these would be deploys: new prompt version, new
+ * fault targets change them live through the /admin endpoints, so incidents switch instantly
+ * without a redeploy. In a real system these would be deploys: new prompt version, new
  * index version, changed retrieval settings, a different model.
  */
 import { envFloat, envInt, envStr } from '../shared/util';

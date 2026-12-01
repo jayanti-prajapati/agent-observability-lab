@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "license": "MIT",
-  "description": "Demo for 'Beyond RAG: Operating Production-Grade AI Agents with Kubernetes, OpenTelemetry and Grafana' (X-Ops Conference Dubai 2026)",
+  "description": "An observable AI agent: break it on purpose, then diagnose it with OpenTelemetry, Prometheus, Tempo and Grafana",
   "type": "commonjs",
   "engines": {
     "node": ">=22"

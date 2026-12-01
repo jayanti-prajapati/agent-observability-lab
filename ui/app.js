@@ -1,4 +1,4 @@
-// Agent Flow UI: vanilla JS, no build step, no external requests (works offline on stage).
+// Agent Flow UI: vanilla JS, no build step, no external requests (works fully offline).
 (() => {
   'use strict';
 

@@ -16,7 +16,7 @@ import { NodeSDK } from '@opentelemetry/sdk-node';
 import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
 
 // LLM_SPANS=auto   -> official @opentelemetry/instrumentation-openai creates the `chat` spans (default)
-// LLM_SPANS=manual -> it is switched off and src/agent/llm.ts creates the hand-written span from slide 14
+// LLM_SPANS=manual -> it is switched off and src/agent/llm.ts creates the hand-written span
 const llmSpans = (process.env.LLM_SPANS ?? 'auto').toLowerCase();
 
 const sdk = new NodeSDK({

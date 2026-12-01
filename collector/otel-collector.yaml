@@ -1,4 +1,4 @@
-# OpenTelemetry Collector: the control point between the agent and the backends (slide 11).
+# OpenTelemetry Collector: the control point between the agent and the backends.
 #
 #   app SDKs --OTLP--> [this collector] --OTLP--> grafana/otel-lgtm (Tempo, Prometheus, Loki, Grafana)
 #

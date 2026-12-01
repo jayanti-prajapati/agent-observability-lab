@@ -1,4 +1,4 @@
-# The tool runs in its own pod with its own identity and a locked-down network (slide 10).
+# The tool runs in its own pod with its own identity and a locked-down network.
 # If a prompt injection convinces the agent to misuse a tool, the network still says no.
 apiVersion: v1
 kind: ServiceAccount
